@@ -1,0 +1,3 @@
+DOCUMENT = "🗎"
+DOCUMNET_EMPTY = "🗋"
+FOLDER =   "🗀"

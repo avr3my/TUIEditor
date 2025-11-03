@@ -1,0 +1,19 @@
+Screen {
+    layout: grid;
+    grid-size: 2 1;
+    grid-columns: 5fr 15fr;
+}
+
+Vertical {
+    max-height: 20;
+}
+
+Sidebar {
+    layout: grid;
+    grid-size: 1 1;
+    grid-columns: 1fr 5fr;
+}
+Sidebar Button {
+    color: red;
+    text-align: left;
+}
