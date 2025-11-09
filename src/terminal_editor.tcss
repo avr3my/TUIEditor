@@ -4,16 +4,41 @@ Screen {
     grid-columns: 5fr 15fr;
 }
 
-Vertical {
-    max-height: 20;
-}
-
 Sidebar {
     layout: grid;
-    grid-size: 1 1;
+    grid-size: 2 1;
     grid-columns: 1fr 5fr;
 }
-Sidebar Button {
-    color: red;
-    text-align: left;
+
+Sidebar Vertical Button {
+    content-align: left middle;
+    min-width: 100%;
+}
+
+PromptScreen {
+    align: center middle;
+}
+
+PromptScreen Vertical {
+    padding-top: 20;
+}
+
+DiffViewer {
+    width: 100%;
+    layout: grid;
+    grid-size: 4 1;
+    grid-columns: 5 1fr 5 1fr;
+    grid-rows: auto;
+    overflow-y: scroll;
+    padding-bottom: 2;
+}
+
+#right-numbers, #left-numbers {
+    background: rgba(41, 41, 41, 1);
+}
+
+#right, #left {
+    overflow-x: scroll;
+    scrollbar-gutter: stable;
+    padding: 0 1;
 }

@@ -23,3 +23,7 @@ def get_language_from_extension(path: Path) -> str:
         ".sh": "bash",
     }
     return mapping.get(ext, None)
+
+def is_outside_project_dir(project_dir: Path, path: Path) -> bool:
+    target = (project_dir / path).resolve()
+    return project_dir not in target.parents and project_dir != target

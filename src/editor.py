@@ -5,28 +5,21 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Container
 from textual.widgets import (
-    DirectoryTree,
     TextArea,
-    Footer,
-    Tab,
     Tabs,
-    Header,
-    Tree,
-    Button
+    Header
 )
-
-from src.constants import DOCUMENT
-from src.sidebar import Sidebar
-import src.utils as utils
-
-
-
-
-@dataclass
-class OpenFile:
-    path: Path
-    tab_id: str
-    file_content: str
+from src.lib.logger import logger
+from src.objects.constants import Icons
+from src.custom_widgets.tab import Tab
+from src.objects.general import OpenFile
+from src.pages.diff_viewer import DiffViewer
+from src.custom_widgets.editor_footer import EditorFooter
+from src.lib.git_manager import GitManager
+from src.objects.git_objects import GitFileChange
+from src.custom_widgets.prompt_screen import PromptScreen
+from src.pages.sidebar import Sidebar
+import src.lib.utils as utils
 
 class Editor(App):
     BINDINGS = [
@@ -42,46 +35,55 @@ class Editor(App):
             directory = Path.cwd()
         self.directory = directory.resolve()
         self.open_files: dict[Path, OpenFile] = {}
-        
+        self.git_manager = GitManager(self.directory)
         
         self.title = "Terminal Editor"
         self.sub_title = self.directory
+        
+        self.logger = logger
 
     def compose(self) -> ComposeResult:
         yield Header(icon="⌬")
         yield Sidebar(self)
-        with Container():
+        with Container(id="main"):
             yield Tabs(id="tabs")
             yield TextArea.code_editor(id="editor", theme="css")
-        yield Footer(show_command_palette=False)
+            yield DiffViewer(self)
+            
+        yield EditorFooter(self)
+        
+    def popup(self, prompt: str, place_holder: str):
+        result = self.push_screen_wait(PromptScreen(prompt, place_holder))
+        return result
 
     def on_mount(self) -> None:
-        self.editor.display = False
+        self.editor_window.display = False
+        self.diff_window.display = False
         
-    def get_tree(self):
-        tree = Tree[Path](self.directory.name, self.directory)
-        Editor.get_sub_tree(tree.root, self.directory)
-        return tree
+    def on_tabs_tab_activated(self, event: Tabs.TabActivated) -> None:  
+        tab: Tab[Path | GitFileChange] = event.tab
+        if isinstance(tab.data, Path):
+            self.handle_open_file(tab.data)
+        elif isinstance(tab.data, GitFileChange):
+            self.handle_open_git_change(tab.data)
+        else:
+            self.notify(f"Invalid tab type {type(tab.data)}")
         
-    @staticmethod
-    def get_sub_tree(root, path: Path):
-        children = items = sorted(path.iterdir(), key=lambda p: (p.is_file(), p.name.lower()))
-        for dir in children:
-            if dir.is_dir():
-                subroot = root.add(label=dir.name, data=dir)
-                Editor.get_sub_tree(subroot, dir)
-            else:
-                root.add_leaf(label=f"{DOCUMENT} {dir.name}", data=dir)
+    def handle_open_file(self, path: Path):
+        self.diff_window.display = False
         
+        self.editor_window.language = utils.get_language_from_extension(path)
+        self.editor_window.load_text(self.open_files[path].file_content)
+        self.editor_window.display = True
+        self.editor_window.focus()
         
-    def on_tabs_tab_activated(self, event: Tabs.TabActivated) -> None:        
-        path: Path = event.tab.__path__
-        self.editor.language = utils.get_language_from_extension(path)
-        self.editor.load_text(self.open_files[path].file_content)
-        self.editor.display = True
-        self.editor.focus()
-
-    async def on_directory_tree_file_selected(self, event) -> None:
+    def handle_open_git_change(self, file_change: GitFileChange):
+        self.editor_window.display = False
+        
+        self.diff_window.load_change(file_change)
+        self.diff_window.display = True
+    
+    def on_directory_tree_file_selected(self, event) -> None:
         try:
             path = getattr(event, "path", None)
             
@@ -101,8 +103,7 @@ class Editor(App):
             if path in self.open_files:
                 tab_id = self.open_files[path].tab_id
             else:
-                tab = Tab(label=path.name)
-                tab.__path__ = path
+                tab = Tab(path, label=path.name)
                 tabs.add_tab(tab)
             
                 file_content = path.read_text(encoding="utf-8")
@@ -116,27 +117,44 @@ class Editor(App):
             
         except Exception as e:
             text = f"Error reading file: {e}"
+            tabs.remove_tab(tab)
             self.notify(text, severity="error") 
 
-    def action_close_file(self):
+    async def action_close_file(self):
         tabs = self.query_one(Tabs)
-        active_tab = tabs.active_tab
-        if active_tab is not None:
-            tabs.remove_tab(active_tab.id)
-            del self.open_files[active_tab.__path__]
-            self.editor.display = False
+        active_tab: Tab = tabs.active_tab
+        if active_tab is not None and isinstance(active_tab.data, Path):
+            await tabs.remove_tab(active_tab.id)
+            del self.open_files[active_tab.data]
+            self.editor_window.display = False
+        
+        if tabs.tab_count == 0:
+            self.disable_binding("ctrl+s")
+            self.disable_binding("ctrl+t")
             
-    async def action_save_file(self) -> None:
+    def action_save_file(self) -> None:
         try:
-            tab = self.query_one(Tabs).active_tab
-            if tab is None:
+            tab: Tab = self.query_one(Tabs).active_tab
+            if tab is None or not isinstance(tab.data, Path):
                 raise ValueError("No active file")
-            path: Path = tab.__path__
-            path.write_text(self.editor.text, encoding="utf-8")
+            path = tab.data
+            path.write_text(self.editor_window.text, encoding="utf-8")
             self.notify("File saved.", severity="information")
         except Exception as e:
             self.notify(f"Error saving: {e}", severity="error")
         
     @property
-    def editor(self):
+    def editor_window(self):
         return self.query_one(TextArea)
+    
+    @property
+    def diff_window(self):
+        return self.query_one(DiffViewer)
+    
+    def disable_binding(self, key: str):
+        vals = self._bindings.get_bindings_for_key(key)
+        self.logger.warning(vals)
+        self._bindings.bind(key, vals[0].action, show=False)
+
+        self.refresh_bindings()
+
