@@ -1,0 +1,55 @@
+Screen {
+    layout: grid;
+    grid-size: 2 1;
+    grid-columns: 5fr 15fr;
+}
+
+Sidebar {
+    layout: grid;
+    grid-size: 2 1;
+    grid-columns: 1fr 5fr;
+
+    & Vertical {
+        & Button {
+            content-align: left middle;
+            min-width: 100%;
+        }
+    }
+}
+
+PromptScreen {
+    align: center top;
+    background: red 0%;
+
+    & Vertical {
+        padding-top: 20;
+
+        & Horizontal {
+            align-horizontal: center;
+
+            & Button {
+                margin: 1;
+            }
+        }
+    }
+}
+
+DiffViewer {
+    width: 100%;
+    layout: grid;
+    grid-size: 4 1;
+    grid-columns: 5 1fr 5 1fr;
+    grid-rows: auto;
+    overflow-y: auto;
+    padding-bottom: 2;
+    
+    & #right-numbers, #left-numbers {
+        background: rgba(41, 41, 41, 1);
+    }
+    
+    & #right, #left {
+        overflow-x: auto;
+        scrollbar-gutter: stable;
+        padding: 0 1;
+    }
+}
