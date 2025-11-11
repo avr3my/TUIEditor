@@ -9,9 +9,9 @@ from src.objects.git_objects import GitFileChange
 
 
 class DiffViewer(Widget):
-    def __init__(self, editor: EditorType, *children: Widget, name=None, id=None, classes=None, disabled=False, markup=True):
+    def __init__(self, editor: EditorType, *children: Widget, id: str | None = None):
         self.editor = editor
-        super().__init__(*children, name=name, id=id, classes=classes, disabled=disabled, markup=markup)
+        super().__init__(*children, id=id)
 
     def compose(self):
         yield Vertical(id="left-numbers")
@@ -26,18 +26,15 @@ class DiffViewer(Widget):
 
         line_number_new = 0
         line_number_old = 0
-        
+
         left_numbers = []
         right_numbers = []
 
         old_lines = []
         new_lines = []
-        
-        line_numbers = {
-            "left": [],
-            "right": []
-        }
-        
+
+        line_numbers = {"left": [], "right": []}
+
         def add_number(left: int | None, right: int | None):
             line_numbers["left"].append(
                 Text(f"{left:4d}" if left is not None else "", style="grey")
@@ -70,8 +67,6 @@ class DiffViewer(Widget):
                 old_lines.append(line)
                 new_lines.append(line)
                 add_number(line_number_old, line_number_new)
-                
-                
 
         left = self.query_one("#left", Vertical)
         left_numbers = self.query_one("#left-numbers", Vertical)
@@ -82,7 +77,7 @@ class DiffViewer(Widget):
         left_numbers.remove_children()
         right.remove_children()
         right_numbers.remove_children()
-        
+
         left_numbers.mount_all(Label(t) for t in line_numbers["left"])
         left.mount_all(Label(t) for t in old_lines)
         right_numbers.mount_all(Label(t) for t in line_numbers["right"])

@@ -3,6 +3,7 @@ from typing import Any
 
 from src.lib.utils.singleton import Singleton
 
+
 class Logger(metaclass=Singleton):
     def __init__(self) -> None:
         self._logger: logging.Logger = logging.getLogger("myapp")
@@ -18,8 +19,7 @@ class Logger(metaclass=Singleton):
         file_handler.setLevel(logging.INFO)
 
         formatter = logging.Formatter(
-            "[%(asctime)s] %(levelname)s: %(message)s",
-            datefmt="%Y-%m-%d %H:%M:%S"
+            "[%(asctime)s] %(levelname)s: %(message)s", datefmt="%Y-%m-%d %H:%M:%S"
         )
         file_handler.setFormatter(formatter)
 

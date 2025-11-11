@@ -1,8 +1,7 @@
-
 class Icons:
+    BRANCH = "⎇"
     DOCUMENT = "🗎"
     DOCUMENT_EMPTY = "🗋"
-    FOLDER =   "🗀"
+    FOLDER = "🗀"
     MAGNIFYING_GLASS = "⌕"
-    GIT = "⊷"
-    BRANCH = "⎇"
+    SOURCE_CONTROL = "⊷"

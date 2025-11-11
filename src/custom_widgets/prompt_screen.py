@@ -3,11 +3,17 @@ from textual.widgets import Input, Label, Button
 from textual.screen import ModalScreen
 from textual.containers import Vertical, Horizontal
 
-class PromptScreen(ModalScreen[str]):
-    def __init__(self, prompt: str, place_holder: str = "", name = None, id = None, classes = None):
+
+class PromptScreen(ModalScreen[str | None]):
+    def __init__(
+        self,
+        prompt: str,
+        place_holder: str,
+    ):
         self.prompt = prompt
         self.place_holder = place_holder
-        super().__init__(name, id, classes)
+        super().__init__()
+
     def compose(self) -> ComposeResult:
         with Vertical(id="prompt-screen"):
             yield Label(self.prompt)

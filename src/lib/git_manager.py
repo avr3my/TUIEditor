@@ -9,29 +9,25 @@ from src.objects.git_objects import GitFileChange, GitFileStatus, GitStatusResul
 class GitManager(metaclass=Singleton):
     def __init__(self, cwd: Path):
         self.cwd = cwd
-        
+
     def run_git_command(self, *args: str):
         try:
             result = subprocess.run(
-                ["git", *args],
-                cwd=self.cwd,
-                capture_output=True,
-                text=True,
-                check=True
+                ["git", *args], cwd=self.cwd, capture_output=True, text=True, check=True
             )
             return result.stdout.strip()
         except subprocess.CalledProcessError as e:
             print(f"Git error: {e.stderr}", file=sys.stderr)
             return None
-        
+
     @property
     def branch(self):
         res = self.run_git_command("branch", "--show-current")
         if res is None:
             return "unknown"
-        
+
         return res
-    
+
     def status(self) -> GitStatusResult:
         raw = self.run_git_command("status", "--porcelain=v2", "-z", "--branch")
         if raw is None:
@@ -43,10 +39,6 @@ class GitManager(metaclass=Singleton):
             entries.pop()
 
         status_res = GitStatusResult(branch=self.branch)
-        staged: list[GitFileChange] = []
-        unstaged: list[GitFileChange] = []
-        untracked: list[GitFileChange] = []
-        conflicts: list[GitFileChange] = []
 
         for entry in entries:
             if not entry.strip():
@@ -74,7 +66,9 @@ class GitManager(metaclass=Singleton):
             # Untracked: ? path
             if kind == "?":
                 path = " ".join(parts[1:])
-                untracked.append(GitFileChange(GitFileStatus.UNTRACKED, path))
+                status_res.untracked.append(
+                    GitFileChange(GitFileStatus.UNTRACKED, path)
+                )
                 continue
             if len(parts) < 9:
                 continue
@@ -109,28 +103,27 @@ class GitManager(metaclass=Singleton):
                 status = worktree_status or GitFileStatus.MODIFIED
 
                 change = GitFileChange(
-                    status=status,
-                    path=path,
-                    original_path=original_path
+                    status=status, path=path, original_path=original_path
                 )
 
                 if index_status:
-                    staged.append(change)
+                    status_res.staged.append(change)
                 elif worktree_status:
-                    unstaged.append(change)
+                    status_res.unstaged.append(change)
                 continue
 
             # Conflicts (rare in v2): handle if needed later
             # For now: ignore unknown kinds
 
-        status_res.staged = staged
-        status_res.unstaged = unstaged
-        status_res.untracked = untracked
-        status_res.conflicts = conflicts
-        status_res.clean = not (staged or unstaged or untracked or conflicts)
+        status_res.clean = not (
+            status_res.staged
+            or status_res.unstaged
+            or status_res.untracked
+            or status_res.conflicts
+        )
 
         return status_res
-    
+
     def get_file_diff(self, file: GitFileChange):
         text = self.run_git_command("diff", "--no-prefix", "-U1000", file.path)
 
@@ -139,12 +132,12 @@ class GitManager(metaclass=Singleton):
 
         lines = text.splitlines()
         lines = [
-            line for line in lines 
-                if not line.startswith(("diff --git", "index", "---", "+++"))
-                and not line.startswith("@@")
-            ]
+            line
+            for line in lines
+            if not line.startswith(("diff --git", "index", "---", "+++"))
+            and not line.startswith("@@")
+        ]
         if not lines[-1].startswith("\\"):
             lines.append(" ")
-        
-        return lines
 
+        return lines

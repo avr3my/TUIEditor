@@ -6,11 +6,15 @@ from textual.widgets import Footer, Label
 from src.lib.utils.editor_type import EditorType
 from src.objects.constants import Icons
 
+
 class EditorFooter(Footer):
-    def __init__(self, editor: EditorType, *children: Widget, name = None, id = None, classes = None, disabled = False, show_command_palette = True, compact = False):
+    def __init__(self, editor: EditorType, *children: Widget):
         self.editor = editor
-        super().__init__(*children, name=name, id=id, classes=classes, disabled=disabled, show_command_palette=show_command_palette, compact=compact)
+        super().__init__(*children)
+
     def compose(self) -> ComposeResult:
         with Horizontal():
             yield from super().compose()
-            yield Label(f" {Icons.BRANCH} {self.editor.git_manager.branch}", id="footer-left")
+            yield Label(
+                f" {Icons.BRANCH} {self.editor.git_manager.branch}", id="footer-left"
+            )

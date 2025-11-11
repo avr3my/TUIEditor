@@ -4,11 +4,7 @@ from textual import on
 from textual.app import ComposeResult
 from textual.containers import Container, Vertical
 from textual.widget import Widget
-from textual.widgets import (
-    DirectoryTree, 
-    Button,
-    Tree
-)
+from textual.widgets import DirectoryTree, Button, Tree
 from textual.widgets._tree import TreeNode
 
 from src.lib.utils import general
@@ -20,54 +16,53 @@ from src.objects.git_objects import GitFileChange, GitFileStatus
 class Sidebar(Widget):
     def __init__(self, editor: EditorType):
         super().__init__()
-        
-        self.editor = editor 
+
+        self.editor = editor
         self._active_sidebar = "dir"
-        
+
     def compose(self) -> ComposeResult:
         with Vertical():
             yield Button(label=Icons.DOCUMENT_EMPTY, id="btn-dir")
             yield Button(label=Icons.MAGNIFYING_GLASS, id="btn-search")
-            yield Button(label=Icons.GIT, id="btn-git")
-    
+            yield Button(label=Icons.SOURCE_CONTROL, id="btn-git")
+
         with Container(id="content"):
             yield Button(label=Icons.DOCUMENT_EMPTY, id="btn-add-file", compact=True)
             yield DirectoryTree(self.editor.directory)
-        
-    
+
     def on_directory_tree_file_selected(self, event) -> None:
         try:
             path = getattr(event, "path", None)
-            
+
             if path is None:
                 node = getattr(event, "node", None)
                 path = getattr(node, "data", None)
             if isinstance(path, Path):
                 self.editor.file_manager.load_file(path)
-                
+
         except Exception:
             self.notify("Failed to load file", severity="error")
-    
+
     async def on_button_pressed(self, event: Button.Pressed) -> None:
         button_id = event.button.id
         if button_id is None or not button_id.startswith("btn-"):
             return
-        button_id = button_id[len("btn-"):]
-        
+        button_id = button_id[len("btn-") :]
+
         if button_id in ["dir", "search", "git"]:
             self._active_sidebar = button_id
             await self._refresh_sidebar()
             return
-        
+
         if button_id == "add-file":
             self.editor.run_worker(self.create_new_file())
-                          
+
     async def _refresh_sidebar(self):
         content = self.query_one("#content", Container)
         await content.remove_children()
-        
+
         if self._active_sidebar == "dir":
-            button =  Button(label=Icons.DOCUMENT_EMPTY, id="btn-add-file", compact=True)
+            button = Button(label=Icons.DOCUMENT_EMPTY, id="btn-add-file", compact=True)
             directory_tree = DirectoryTree(self.editor.directory)
             content.mount(button, directory_tree)
         elif self._active_sidebar == "search":
@@ -75,7 +70,7 @@ class Sidebar(Widget):
         elif self._active_sidebar == "git":
             git_trees = self.get_git_trees()
             content.mount(*git_trees)
-        
+
     async def create_new_file(self):
         res = await self.editor.popup("Enter file path", "/path/to/file")
         if res is None:
@@ -100,7 +95,7 @@ class Sidebar(Widget):
         tree = Tree[Path](self.editor.directory.name, self.editor.directory)
         Sidebar.get_sub_directory_tree(tree.root, self.editor.directory)
         return tree
-        
+
     @staticmethod
     def get_sub_directory_tree(root: TreeNode[Path], path: Path):
         children = sorted(path.iterdir(), key=lambda p: (p.is_file(), p.name.lower()))
@@ -109,40 +104,41 @@ class Sidebar(Widget):
                 subtree = root.add(label=dir.name, data=dir)
                 Sidebar.get_sub_directory_tree(subtree, dir)
             else:
-                root.add_leaf(label=f"{Icons.DOCUMENT} {dir.name}", data=dir)\
-                    
+                root.add_leaf(label=f"{Icons.DOCUMENT} {dir.name}", data=dir)
+
     def get_git_trees(self):
         git_manager = self.editor.git_manager
-        
+
         status = git_manager.status()
-        
-        
+
         staged_tree = Tree[GitFileChange]("Staged")
         staged_tree.root.expand()
         for staged_file in status.staged:
             staged_tree.root.add_leaf(staged_file.path, staged_file)
-            
+
         unstaged_tree = Tree[GitFileChange]("Unstaged")
         unstaged_tree.root.expand()
         for unstaged_file in status.unstaged:
             unstaged_tree.root.add_leaf(unstaged_file.path, unstaged_file)
-            
+
         untracked_tree = Tree[GitFileChange]("Untracked")
         untracked_tree.root.expand()
         for untracked_file in status.untracked:
             untracked_tree.root.add_leaf(untracked_file.path, untracked_file)
         return staged_tree, unstaged_tree, untracked_tree
-        
-        
+
     @on(Tree.NodeSelected)
     def on_tree_node_selected(self, event: Tree.NodeSelected[GitFileChange]):
         data = event.node.data
         if data is None or not isinstance(data, GitFileChange):
             return
-        
+
         if data.status == GitFileStatus.MODIFIED:
             self.editor.editor_window.display = False
             self.editor.diff_window.load_change(data)
             self.editor.diff_window.display = True
         else:
-            self.notify(f"Git change of type {data.status.name} is not yet supported", severity="information")  
+            self.notify(
+                f"Git change of type {data.status.name} is not yet supported",
+                severity="information",
+            )
