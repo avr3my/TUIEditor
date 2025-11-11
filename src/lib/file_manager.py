@@ -44,12 +44,16 @@ class FileManager:
 
     def save_file(self) -> None:
         with self.active_tab_content() as file_data:
+            if file_data is None:
+                return
             file_data.file_content = self.editor.editor_window.text
             file_data.path.write_text(file_data.file_content)
             self.editor.notify("File saved.", severity="information")
 
     def save_file_content_locally(self):
         with self.active_tab_content() as file_data:
+            if file_data is None:
+                return
             file_data.file_content = self.editor.editor_window.text
 
     @contextmanager
@@ -58,10 +62,11 @@ class FileManager:
             tab = cast(
                 Tab[Path | GitFileChange], self.editor.query_one(Tabs).active_tab
             )
-            if tab is None or not isinstance(tab.data, Path):
-                raise ValueError("No active file")
-            path = tab.data
-            yield self.open_files[path]
+            file_data: OpenFile | None = None
+            if tab is not None and isinstance(tab.data, Path):
+                path = tab.data
+                file_data = self.open_files[path]
+            yield file_data
         except Exception as e:
             self.logger.error(f"Error retrieving or handling tab content", e)
             self.editor.notify(f"Error: {e}", severity="error")
