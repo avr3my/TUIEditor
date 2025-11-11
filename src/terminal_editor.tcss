@@ -1,29 +1,33 @@
 Screen {
     layout: grid;
     grid-size: 2 1;
-    grid-columns: 5fr 15fr;
+    grid-columns: auto 1fr;
 }
 
 Sidebar {
-    layout: grid;
-    grid-size: 2 1;
-    grid-columns: 1fr 5fr;
+    layout: horizontal;
 
     & Vertical {
+        width: 5;
         & Button {
             content-align: left middle;
             min-width: 100%;
         }
     }
+
+    & Container {
+        width: 25
+    }
 }
 
 PromptScreen {
-    align: center top;
-    background: red 0%;
+    align-horizontal: center;
 
     & Vertical {
-        padding-top: 20;
-
+        margin-top: 10;
+        padding: 1;
+        height: 8;
+        
         & Horizontal {
             align-horizontal: center;
 

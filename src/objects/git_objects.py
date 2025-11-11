@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import Optional
 
@@ -28,14 +28,8 @@ class GitStatusResult:
     branch: str
     ahead: int = 0
     behind: int = 0
-    staged: list[GitFileChange] = []
-    unstaged: list[GitFileChange] = []
-    untracked: list[GitFileChange] = []
-    conflicts: list[GitFileChange] = []
+    staged: list[GitFileChange] = field(default_factory=list)
+    unstaged: list[GitFileChange] = field(default_factory=list)
+    untracked: list[GitFileChange] = field(default_factory=list)
+    conflicts: list[GitFileChange] = field(default_factory=list)
     clean: bool = False
-
-    def __post_init__(self):
-        self.staged = self.staged or []
-        self.unstaged = self.unstaged or []
-        self.untracked = self.untracked or []
-        self.conflicts = self.conflicts or []

@@ -50,6 +50,11 @@ class Sidebar(Widget):
         button_id = button_id[len("btn-") :]
 
         if button_id in ["dir", "search", "git"]:
+            if self._active_sidebar == button_id:
+                self.toggle_expanded()
+                return
+
+            self.expand()
             self._active_sidebar = button_id
             await self._refresh_sidebar()
             return
@@ -68,8 +73,8 @@ class Sidebar(Widget):
         elif self._active_sidebar == "search":
             pass
         elif self._active_sidebar == "git":
-            git_trees = self.get_git_trees()
-            content.mount(*git_trees)
+            git_tree = self.get_git_trees()
+            content.mount(git_tree)
 
     async def create_new_file(self):
         res = await self.editor.popup("Enter file path", "/path/to/file")
@@ -111,21 +116,24 @@ class Sidebar(Widget):
 
         status = git_manager.status()
 
-        staged_tree = Tree[GitFileChange]("Staged")
-        staged_tree.root.expand()
+        git_tree = Tree[GitFileChange]("Git Changes")
+
+        staged_tree = git_tree.root.add("Staged")
+        unstaged_tree = git_tree.root.add("Unstaged")
+        untracked_tree = git_tree.root.add("Untracked")
+
+        git_tree.root.expand_all()
+
         for staged_file in status.staged:
-            staged_tree.root.add_leaf(staged_file.path, staged_file)
+            staged_tree.add_leaf(staged_file.path, staged_file)
 
-        unstaged_tree = Tree[GitFileChange]("Unstaged")
-        unstaged_tree.root.expand()
         for unstaged_file in status.unstaged:
-            unstaged_tree.root.add_leaf(unstaged_file.path, unstaged_file)
+            unstaged_tree.add_leaf(unstaged_file.path, unstaged_file)
 
-        untracked_tree = Tree[GitFileChange]("Untracked")
-        untracked_tree.root.expand()
         for untracked_file in status.untracked:
-            untracked_tree.root.add_leaf(untracked_file.path, untracked_file)
-        return staged_tree, unstaged_tree, untracked_tree
+            untracked_tree.add_leaf(untracked_file.path, untracked_file)
+
+        return git_tree
 
     @on(Tree.NodeSelected)
     def on_tree_node_selected(self, event: Tree.NodeSelected[GitFileChange]):
@@ -142,3 +150,11 @@ class Sidebar(Widget):
                 f"Git change of type {data.status.name} is not yet supported",
                 severity="information",
             )
+
+    def expand(self):
+        container = self.query_one("#content", Container)
+        container.display = True
+
+    def toggle_expanded(self):
+        container = self.query_one("#content", Container)
+        container.display = not container.display
